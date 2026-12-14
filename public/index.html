@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Printer</title>
+<style>
+:root{--bg:#f3f6fb;--ink:#101828;--mute:#5b6577;--line:#d5dbe6;--blue:#0b5fff;--card:#fff;--ok:#0a7a4b;--bad:#b42318}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1320;--ink:#eef2fa;--mute:#9aa6bd;--line:#26314a;--blue:#5b8dff;--card:#141c2e;--ok:#4fd39a;--bad:#ff8a80}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:520px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:2.1rem;line-height:1.1;letter-spacing:-.02em;margin:0 0 8px;font-weight:800}
+.sub{color:var(--mute);margin:0 0 24px}.branch{font-weight:600;color:var(--ink)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+label{display:block;font-weight:600;margin:16px 0 6px}label:first-child{margin-top:0}
+.drop{display:block;border:2px dashed var(--line);border-radius:12px;padding:28px 16px;text-align:center;cursor:pointer;color:var(--mute)}
+.drop:hover,.drop:focus-within{border-color:var(--blue)}.drop b{color:var(--ink)}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.seg label{margin:0;font-weight:500}
+.seg input{position:absolute;opacity:0}.seg span{display:block;text-align:center;padding:10px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.seg input:checked+span{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 12%,transparent);font-weight:700}
+.seg input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}
+input[type=number]{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);font:inherit}
+button{width:100%;margin-top:20px;padding:14px;border:0;border-radius:12px;background:var(--blue);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}button.ghost{background:transparent;color:var(--mute);margin-top:8px}
+.row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}.row:last-of-type{border:0}
+.total{font-size:1.5rem;font-weight:800}.msg{margin-top:12px;color:var(--bad);min-height:1.2em}
+.steps{list-style:none;padding:0;margin:0}.steps li{padding:10px 0;color:var(--mute)}.steps li.on{color:var(--ink);font-weight:700}.steps li.done{color:var(--ok)}
+.hide{display:none}
+</style></head><body><main>
+<h1>Print from your phone. Collect at the tray.</h1>
+<p class="sub">Printing at <span class="branch" id="branch"></span></p>
+
+<section class="card" id="s1">
+  <label class="drop" id="drop"><input type="file" id="file" accept="application/pdf,image/jpeg,image/png"><span id="dropText"><b>Choose a file</b><br>PDF, JPG or PNG, up to 25 MB</span></label>
+  <label>Print type</label>
+  <div class="seg"><label><input type="radio" name="color" value="bw" checked><span>Black and white</span></label><label><input type="radio" name="color" value="color"><span>Colour</span></label></div>
+  <label for="copies">Copies</label><input type="number" id="copies" min="1" max="50" value="1">
+  <button id="upload" disabled>See price</button>
+  <div class="msg" id="e1" role="alert"></div>
+</section>
+
+<section class="card hide" id="s2">
+  <div class="row"><span>File</span><span id="rName"></span></div>
+  <div class="row"><span>Pages × copies</span><span id="rPages"></span></div>
+  <div class="row"><span>Print type</span><span id="rColor"></span></div>
+  <div class="row"><span>Total</span><span class="total" id="rTotal"></span></div>
+  <button id="pay">Pay and print</button><button class="ghost" id="back">Choose a different file</button>
+  <div class="msg" id="e2" role="alert"></div>
+</section>
+
+<section class="card hide" id="s3">
+  <ul class="steps" id="steps"><li data-s="queued">Paid. Waiting for the printer</li><li data-s="printing">Printing now</li><li data-s="done">Done. Collect your pages from the tray</li></ul>
+  <div class="msg" id="e3" role="alert"></div>
+  <button id="again" class="hide">Print another file</button>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id),show=n=>['s1','s2','s3'].forEach(s=>$(s).classList.toggle('hide',s!=='s'+n));
+const branch=(new URLSearchParams(location.search).get('branch')||'MAIN').toUpperCase();$('branch').textContent=branch;
+let job=null,timer=null;
+$('file').onchange=()=>{const f=$('file').files[0];$('dropText').innerHTML=f?'<b></b>':'<b>Choose a file</b><br>PDF, JPG or PNG, up to 25 MB';if(f)$('dropText').firstChild.textContent=f.name;$('upload').disabled=!f;$('e1').textContent=''};
+$('upload').onclick=async()=>{
+  const fd=new FormData();fd.append('file',$('file').files[0]);fd.append('branch',branch);fd.append('copies',$('copies').value);fd.append('color',document.querySelector('[name=color]:checked').value);
+  $('upload').disabled=true;$('upload').textContent='Reading your file…';$('e1').textContent='';
+  try{const r=await fetch('/api/jobs',{method:'POST',body:fd}),d=await r.json();if(!r.ok)throw new Error(d.error);job=d;
+    $('rName').textContent=d.name;$('rPages').textContent=d.pages+' × '+d.copies;$('rColor').textContent=d.color?'Colour':'Black and white';$('rTotal').textContent='₹'+d.amount;show(2)}
+  catch(e){$('e1').textContent=e.message||'Upload failed. Check your connection and try again.'}
+  $('upload').textContent='See price';$('upload').disabled=false};
+$('back').onclick=()=>show(1);
+$('pay').onclick=async()=>{$('pay').disabled=true;$('e2').textContent='';
+  try{const r=await fetch(`/api/jobs/${job.id}/pay`,{method:'POST'}),d=await r.json();if(!r.ok)throw new Error(d.error);show(3);track()}
+  catch(e){$('e2').textContent=e.message||'Payment failed. Try again.'}$('pay').disabled=false};
+function paint(s){const order=['queued','printing','done'],i=order.indexOf(s);document.querySelectorAll('#steps li').forEach((li,n)=>{li.className=n<i||s==='done'?'done':n===i?'on':''})}
+function track(){clearInterval(timer);const tick=async()=>{try{const d=await(await fetch('/api/jobs/'+job.id)).json();paint(d.status);
+  if(d.status==='done'||d.status==='failed'){clearInterval(timer);$('again').classList.remove('hide');
+    if(d.status==='failed')$('e3').textContent='The printer could not print this file. Ask the shop for help or a refund.'}}catch(e){}};tick();timer=setInterval(tick,2500)}
+$('again').onclick=()=>{$('file').value='';$('file').onchange();$('again').classList.add('hide');$('e3').textContent='';show(1)};
+</script></body></html>

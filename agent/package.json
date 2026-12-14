@@ -1,0 +1,4 @@
+{ "name": "smart-printer-agent", "version": "1.0.0", "main": "agent.js",
+  "scripts": { "start": "node agent.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "pdf-to-printer": "^5.6.0" } }
