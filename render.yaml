@@ -1,0 +1,24 @@
+# Render Blueprint: New > Blueprint > pick this repo.
+# Free plan? Set plan: free and delete the disk block, DATA_DIR line (jobs are lost on restart).
+services:
+  - type: web
+    name: smart-printer
+    runtime: node
+    plan: starter
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: AGENT_KEY
+        generateValue: true
+      - key: PAYMENT_MODE
+        value: mock
+      - key: DATA_DIR
+        value: /var/data
+    disk:
+      name: print-data
+      mountPath: /var/data
+      sizeGB: 1

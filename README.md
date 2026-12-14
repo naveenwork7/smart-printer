@@ -1,32 +1,26 @@
-# Smart Printer — cloud print system
+# Smart Printer
 
-Customer scans a branch QR → uploads PDF/JPG/PNG → sees price → pays → the desktop agent at the shop prints it.
+Customer scans a branch QR, uploads PDF/JPG/PNG/WebP, sees the price, pays, and the shop's desktop agent prints it.
 
-    public/ + server.js   customer website + API (deploy to Render)
-    agent/                Windows desktop agent (runs next to the printer)
+    server.js + public/   customer site + API (deploys to Render)
+    agent/                Windows agent for the shop PC
 
-## 1. Run the server
-    npm install
-    AGENT_KEY=pick-a-long-secret npm start        # http://localhost:3000/?branch=MAIN
+## Deploy on Render
+1. Push this folder to GitHub.
+2. Render > New > Blueprint > pick the repo. `render.yaml` creates the web service, a 1 GB disk and a random AGENT_KEY.
+   (Free plan: set `plan: free` and delete the `disk` block and `DATA_DIR`. Jobs are lost on restart.)
+3. Open the service > Environment, copy AGENT_KEY.
 
-Env vars: AGENT_KEY, PRICE_BW (default 2), PRICE_COLOR (default 10), PAYMENT_MODE (mock), DATA_DIR, PORT.
+## Shop PC (Windows, Node 18+)
+Edit `agent/start-agent.bat` (SERVER_URL, AGENT_KEY, BRANCH, optional PRINTER) and double-click it.
+The site shows "Printer online" while the agent runs. Customers cannot pay while it is offline.
 
-## 2. Run the shop agent (Windows, Node 18+)
-    cd agent && npm install
-    set SERVER_URL=https://your-app.onrender.com
-    set AGENT_KEY=pick-a-long-secret
-    set BRANCH=MAIN
-    set PRINTER=HP LaserJet        (optional; default printer if blank)
-    npm start
+## QR code
+`https://YOUR-SERVICE.onrender.com/?branch=MAIN`. One per shop; BRANCH in the agent must match.
 
-## 3. Deploy on Render
-New Web Service from your GitHub repo. Build: `npm install`. Start: `npm start`.
-Set AGENT_KEY. Add a persistent disk and set DATA_DIR to its mount path (e.g. /var/data).
+## Settings (Environment)
+AGENT_KEY (required), PRICE_BW (2), PRICE_COLOR (10), MAX_MB (25), MAX_PAGES (100), ALLOW_OFFLINE (1 = allow paying while agent is offline), PAYMENT_MODE.
 
-## 4. Branch QR codes
-Make a QR for `https://your-app.onrender.com/?branch=MAIN` (one per shop/kiosk, same BRANCH value as that shop's agent).
-
-## Not built yet
-- Live payments: PAYMENT_MODE=mock marks jobs paid without charging. Add Cashfree order creation + a verified webhook in `/api/jobs/:id/pay`.
-- DOCX/Word files (needs LibreOffice conversion on the server), page ranges, duplex.
-- Refunds for failed jobs, shop dashboard, Electron/installer packaging for the agent.
+## Still to build
+PAYMENT_MODE=mock charges nothing: anyone can print free. Add Cashfree + a verified webhook in `/api/jobs/:id/pay` before going live.
+DOCX files, page ranges, duplex, refunds, shop dashboard.
